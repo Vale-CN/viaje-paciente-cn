@@ -1,0 +1,1363 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Viaje del Paciente — Cruz Nacional</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+tailwind.config = {
+  theme: {
+    extend: {
+      colors: {
+        cn: { red: '#C41230', dark: '#8B0D22', light: '#F9E8EC' }
+      }
+    }
+  }
+}
+</script>
+<style>
+  body { background:#F4F4F5; font-family:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif; }
+  .tab-btn { transition:all .15s ease; }
+  .tab-btn.active { background:white; color:#111827; box-shadow:0 1px 3px rgba(0,0,0,.12); }
+  .tab-pane { display:none; }
+  .tab-pane.active { display:block; }
+
+  .step-card { transition:box-shadow .15s ease, transform .15s ease; }
+  .step-card:hover { transform:translateY(-1px); box-shadow:0 6px 20px rgba(0,0,0,.10); }
+
+  .arr { width:2px; height:24px; margin:0 auto; position:relative; }
+  .arr::after { content:''; position:absolute; bottom:-5px; left:50%; transform:translateX(-50%);
+    width:0; height:0; border-left:4px solid transparent; border-right:4px solid transparent;
+    border-top:6px solid currentColor; }
+  .arr-gray  { background:#D1D5DB; color:#D1D5DB; }
+  .arr-red   { background:#C41230; color:#C41230; }
+  .arr-blue  { background:#2563EB; color:#2563EB; }
+
+  .badge { font-size:10px; font-weight:600; letter-spacing:.04em; text-transform:uppercase;
+    padding:2px 8px; border-radius:100px; }
+  .atag { position:absolute; top:-10px; right:10px; color:white; font-size:9px; font-weight:700;
+    letter-spacing:.06em; text-transform:uppercase; padding:2px 8px; border-radius:100px;
+    display:flex; align-items:center; gap:4px; white-space:nowrap; }
+
+  .parallel-wrap { border:1.5px dashed #9CA3AF; border-radius:10px; padding:10px; background:#FAFAFA;
+    position:relative; margin-top:6px; }
+  .parallel-label { position:absolute; top:-10px; left:50%; transform:translateX(-50%);
+    background:#6B7280; color:white; font-size:9px; font-weight:600; letter-spacing:.05em;
+    text-transform:uppercase; padding:2px 10px; border-radius:100px; white-space:nowrap; }
+
+  .agent-box-card { background:linear-gradient(135deg,#EDE9FE 0%,#F5F3FF 100%);
+    border:1.5px solid #C4B5FD; border-radius:10px; padding:10px 12px; }
+
+  .swimlane { border-radius:12px; overflow:hidden; box-shadow:0 1px 4px rgba(0,0,0,.08); }
+  .mode-hdr { padding:12px 16px; font-weight:700; font-size:14px; letter-spacing:-.01em;
+    display:flex; align-items:center; gap:9px; }
+
+  /* WhatsApp-style chat bubbles */
+  .bubble-out { background:#DCF8C6; border-radius:12px 12px 4px 12px; padding:8px 12px;
+    margin-left:auto; max-width:88%; font-size:12.5px; color:#111; line-height:1.45; }
+  .bubble-in  { background:#fff; border-radius:12px 12px 12px 4px; padding:8px 12px;
+    max-width:88%; font-size:12.5px; color:#111; line-height:1.45; border:1px solid #e5e7eb; }
+  .bubble-sys { background:#FFF3CD; border-radius:8px; padding:7px 12px;
+    font-size:11.5px; color:#6B4F00; line-height:1.4; border:1px solid #FBBF24; font-style:italic; }
+
+  .chat-wrap { background:#ECE5DD; border-radius:10px; padding:12px; display:flex; flex-direction:column; gap:8px; }
+  .chat-meta { font-size:10px; color:#8B9EB0; margin-top:2px; text-align:right; }
+
+  .agent-fiche { border-radius:14px; overflow:hidden; box-shadow:0 2px 8px rgba(0,0,0,.08); }
+  .fiche-hdr { padding:16px 20px; }
+  .fiche-body { background:white; padding:20px; display:grid; gap:20px; }
+  .fiche-section h4 { font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:.06em;
+    margin-bottom:8px; }
+
+  .trigger-pill { display:inline-flex; align-items:center; gap:6px; background:#F3F4F6;
+    border:1px solid #E5E7EB; border-radius:8px; padding:6px 12px; font-size:12px; }
+  .channel-pill { display:inline-flex; align-items:center; gap:6px; border-radius:8px;
+    padding:5px 11px; font-size:11.5px; font-weight:600; }
+
+  .kpi-row { display:flex; align-items:center; gap:8px; padding:7px 0; border-bottom:1px solid #F3F4F6; }
+  .kpi-row:last-child { border:none; }
+
+  @media print {
+    body { background:white; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+    .step-card:hover { transform:none; box-shadow:none; }
+    .sticky { position:static !important; box-shadow:none !important; }
+    .tab-btn { display:none !important; }
+    .bg-gray-100.rounded-xl.p-1 { display:none !important; }
+    .tab-pane { display:block !important; }
+    #pane-fichas { page-break-before:always; }
+    #pane-reglas { page-break-before:always; }
+    .agent-fiche { break-inside:avoid; }
+    .swimlane { break-inside:avoid; }
+    .fiche-body { display:grid; grid-template-columns:1fr 2fr !important; }
+  }
+</style>
+</head>
+<body class="min-h-screen">
+
+<!-- ── TOP BAR ── -->
+<div class="sticky top-0 z-10 bg-white border-b border-gray-200 shadow-sm px-5 py-3">
+  <div class="max-w-[1240px] mx-auto flex flex-wrap items-center justify-between gap-3">
+    <div class="flex items-center gap-3">
+      <span class="text-xs font-bold uppercase tracking-widest text-cn-red border border-cn-red/30 bg-cn-light px-3 py-1 rounded-full">Cruz Nacional</span>
+      <div>
+        <span class="text-sm font-bold text-gray-900">Viaje del Paciente</span>
+        <span class="text-xs text-gray-400 ml-2">5 agentes · v3.0</span>
+      </div>
+    </div>
+    <!-- Tabs -->
+    <div class="flex bg-gray-100 rounded-xl p-1 gap-1">
+      <button onclick="showTab('mapa')" id="btn-mapa" class="tab-btn active text-xs font-semibold px-4 py-1.5 rounded-lg text-gray-500">
+        Mapa de viaje
+      </button>
+      <button onclick="showTab('fichas')" id="btn-fichas" class="tab-btn text-xs font-semibold px-4 py-1.5 rounded-lg text-gray-500">
+        Fichas de agentes
+      </button>
+      <button onclick="showTab('reglas')" id="btn-reglas" class="tab-btn text-xs font-semibold px-4 py-1.5 rounded-lg text-gray-500">
+        Reglas de conversación
+      </button>
+    </div>
+  </div>
+</div>
+
+<div class="max-w-[1240px] mx-auto px-5 py-6">
+
+<!-- ════════════════════════════════════════
+     TAB 1: MAPA
+════════════════════════════════════════ -->
+<div id="pane-mapa" class="tab-pane active">
+
+  <!-- Legend -->
+  <div class="flex flex-wrap gap-2 text-xs mb-5">
+    <span class="flex items-center gap-1.5 bg-white border border-gray-200 rounded-full px-3 py-1 text-gray-600 font-medium"><span class="w-2 h-2 rounded-full bg-gray-400"></span>Recepción</span>
+    <span class="flex items-center gap-1.5 bg-white border border-gray-200 rounded-full px-3 py-1 text-gray-600 font-medium"><span class="w-2 h-2 rounded-full bg-cn-red"></span>Clínico</span>
+    <span class="flex items-center gap-1.5 bg-white border border-gray-200 rounded-full px-3 py-1 text-gray-600 font-medium"><span class="w-2 h-2 rounded-full bg-blue-600"></span>Médico</span>
+    <span class="flex items-center gap-1.5 bg-white border border-gray-200 rounded-full px-3 py-1 text-gray-600 font-medium"><span class="w-2 h-2 rounded-full bg-amber-500"></span>Caja</span>
+    <span class="flex items-center gap-1.5 bg-purple-50 border border-purple-200 rounded-full px-3 py-1 text-purple-700 font-semibold">
+      <svg width="9" height="9" viewBox="0 0 20 20" fill="currentColor"><path d="M10 2a6 6 0 016 6v1h1a2 2 0 012 2v4a2 2 0 01-2 2H3a2 2 0 01-2-2v-4a2 2 0 012-2h1V8a6 6 0 016-6zm0 2a4 4 0 00-4 4v1h8V8a4 4 0 00-4-4z"/></svg>
+      Agente Virtual
+    </span>
+  </div>
+
+  <!-- Resumen 5 agentes -->
+  <div class="bg-white rounded-2xl border border-gray-200 shadow-sm p-5 mb-5">
+    <div class="flex items-center gap-2 mb-4">
+      <div class="w-7 h-7 rounded-full bg-purple-100 flex items-center justify-center">
+        <svg width="13" height="13" viewBox="0 0 20 20" fill="#7C3AED"><path d="M10 2a6 6 0 016 6v1h1a2 2 0 012 2v4a2 2 0 01-2 2H3a2 2 0 01-2-2v-4a2 2 0 012-2h1V8a6 6 0 016-6zm0 2a4 4 0 00-4 4v1h8V8a4 4 0 00-4-4z"/></svg>
+      </div>
+      <div>
+        <h2 class="text-sm font-bold text-gray-900">Arquitectura — 5 Agentes Especializados</h2>
+        <p class="text-xs text-gray-500">Cada agente tiene un trabajo emocional y operativo distinto. Sin solapamiento.</p>
+      </div>
+    </div>
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+
+      <div class="rounded-xl p-4 border-2 bg-indigo-50 border-indigo-200">
+        <div class="flex items-center gap-2 mb-2">
+          <div class="w-7 h-7 rounded-full bg-indigo-600 text-white text-sm font-black flex items-center justify-center">1</div>
+          <span class="text-xs font-bold text-indigo-700 uppercase tracking-wide">Orientador</span>
+        </div>
+        <p class="text-sm font-bold text-gray-800 leading-tight mb-1">Bienvenida e identificación</p>
+        <p class="text-xs text-gray-600">Reconoce si es socio US, orienta al modo correcto.</p>
+        <p class="text-xs text-indigo-600 font-semibold mt-2">📍 Tótem → Recepción</p>
+        <div class="mt-1.5 flex gap-1"><span class="text-[10px] bg-indigo-100 text-indigo-700 px-1.5 py-0.5 rounded-full font-medium">M1</span><span class="text-[10px] bg-indigo-100 text-indigo-700 px-1.5 py-0.5 rounded-full font-medium">M2</span></div>
+      </div>
+
+      <div class="rounded-xl p-4 border-2 bg-orange-50 border-orange-200">
+        <div class="flex items-center gap-2 mb-2">
+          <div class="w-7 h-7 rounded-full bg-orange-500 text-white text-sm font-black flex items-center justify-center">2</div>
+          <span class="text-xs font-bold text-orange-700 uppercase tracking-wide">Contenedor</span>
+        </div>
+        <p class="text-sm font-bold text-gray-800 leading-tight mb-1">Espera activa</p>
+        <p class="text-xs text-gray-600">Informa posición en fila y tiempo estimado. Contiene ansiedad.</p>
+        <p class="text-xs text-orange-600 font-semibold mt-2">📍 Sala de espera</p>
+        <div class="mt-1.5 flex gap-1"><span class="text-[10px] bg-red-100 text-cn-red px-1.5 py-0.5 rounded-full font-medium">M1</span><span class="text-[10px] bg-blue-100 text-blue-700 px-1.5 py-0.5 rounded-full font-medium">M2</span></div>
+      </div>
+
+      <div class="rounded-xl p-4 border-2 bg-purple-50 border-purple-400 relative">
+        <div class="absolute -top-3 left-1/2 -translate-x-1/2 bg-purple-600 text-white text-[9px] font-bold uppercase tracking-wide px-3 py-0.5 rounded-full whitespace-nowrap">★ Nuevo</div>
+        <div class="flex items-center gap-2 mb-2 mt-1">
+          <div class="w-7 h-7 rounded-full bg-purple-600 text-white text-sm font-black flex items-center justify-center">3</div>
+          <span class="text-xs font-bold text-purple-700 uppercase tracking-wide">Compañero</span>
+        </div>
+        <p class="text-sm font-bold text-gray-800 leading-tight mb-1">Acompañamiento en box</p>
+        <p class="text-xs text-gray-600">Acompaña entre tratamientos. Explica qué sigue. Evita el abandono emocional.</p>
+        <p class="text-xs text-purple-700 font-semibold mt-2">📍 Box — entre tratamientos</p>
+        <div class="mt-1.5"><span class="text-[10px] bg-red-100 text-cn-red px-1.5 py-0.5 rounded-full font-medium">Solo M1</span></div>
+      </div>
+
+      <div class="rounded-xl p-4 border-2 bg-teal-50 border-teal-200">
+        <div class="flex items-center gap-2 mb-2">
+          <div class="w-7 h-7 rounded-full bg-teal-600 text-white text-sm font-black flex items-center justify-center">4</div>
+          <span class="text-xs font-bold text-teal-700 uppercase tracking-wide">Informador</span>
+        </div>
+        <p class="text-sm font-bold text-gray-800 leading-tight mb-1">Alta digital e indicaciones</p>
+        <p class="text-xs text-gray-600">Entrega el alta por WhatsApp en lenguaje simple. Agenda control si aplica.</p>
+        <p class="text-xs text-teal-600 font-semibold mt-2">📍 Egreso → Retiro</p>
+        <div class="mt-1.5"><span class="text-[10px] bg-red-100 text-cn-red px-1.5 py-0.5 rounded-full font-medium">Solo M1</span></div>
+      </div>
+
+      <div class="rounded-xl p-4 border-2 bg-emerald-50 border-emerald-200">
+        <div class="flex items-center gap-2 mb-2">
+          <div class="w-7 h-7 rounded-full bg-emerald-600 text-white text-sm font-black flex items-center justify-center">5</div>
+          <span class="text-xs font-bold text-emerald-700 uppercase tracking-wide">Comercial</span>
+        </div>
+        <p class="text-sm font-bold text-gray-800 leading-tight mb-1">Oferta Unión Salud</p>
+        <p class="text-xs text-gray-600">Post-experiencia positiva: calcula ahorro y ofrece membresía en caja.</p>
+        <p class="text-xs text-emerald-600 font-semibold mt-2">📍 Caja → Retiro</p>
+        <div class="mt-1.5 flex gap-1"><span class="text-[10px] bg-red-100 text-cn-red px-1.5 py-0.5 rounded-full font-medium">M1</span><span class="text-[10px] bg-blue-100 text-blue-700 px-1.5 py-0.5 rounded-full font-medium">M2</span></div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Entrada -->
+  <div class="bg-white rounded-xl shadow-sm border border-gray-200 mb-4 overflow-hidden">
+    <div class="mode-hdr bg-gray-800 text-white text-sm">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg>
+      Entrada — Común a todos los pacientes
+    </div>
+    <div class="p-5 flex flex-wrap gap-3 items-center justify-start">
+
+      <div class="step-card bg-white border border-gray-200 rounded-xl p-4 w-44 shadow-sm">
+        <div class="flex items-center gap-2 mb-2">
+          <span class="badge bg-gray-100 text-gray-600">Paciente</span>
+        </div>
+        <p class="text-sm font-semibold text-gray-800">Llegada a Cruz Nacional</p>
+        <p class="text-xs text-gray-500 mt-1">Ingresa a la clínica</p>
+      </div>
+
+      <svg class="text-gray-300 shrink-0" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+
+      <div class="step-card relative bg-indigo-50 border border-indigo-200 rounded-xl p-4 w-44 shadow-sm">
+        <div class="atag bg-indigo-600">
+          <svg width="7" height="7" viewBox="0 0 20 20" fill="currentColor"><path d="M10 2a6 6 0 016 6v1h1a2 2 0 012 2v4a2 2 0 01-2 2H3a2 2 0 01-2-2v-4a2 2 0 012-2h1V8a6 6 0 016-6zm0 2a4 4 0 00-4 4v1h8V8a4 4 0 00-4-4z"/></svg>
+          A1
+        </div>
+        <div class="flex items-center gap-2 mb-2"><span class="badge bg-indigo-100 text-indigo-700">Tótem Keirón</span></div>
+        <p class="text-sm font-semibold text-gray-800">Identificación + ticket</p>
+        <p class="text-xs text-gray-500 mt-1">Reconoce socio US, asigna número</p>
+      </div>
+
+      <svg class="text-gray-300 shrink-0" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+
+      <div class="step-card bg-white border border-gray-200 rounded-xl p-4 w-44 shadow-sm">
+        <div class="flex items-center gap-2 mb-2"><span class="badge bg-gray-100 text-gray-600">Recepción</span></div>
+        <p class="text-sm font-semibold text-gray-800">Llamado de ticket</p>
+        <p class="text-xs text-gray-500 mt-1">Recepción llama al número</p>
+      </div>
+
+      <svg class="text-gray-300 shrink-0" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+
+      <div class="flex flex-col items-center justify-center bg-gray-50 border-2 border-dashed border-gray-300 rounded-xl px-5 py-3 w-44">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#6B7280" stroke-width="1.8" class="mb-1"><path d="M16 3h5v5M4 20L20.95 3.05M8 3H3v5"/></svg>
+        <p class="text-xs font-bold text-gray-700 uppercase tracking-wide">Bifurcación</p>
+        <div class="flex gap-1.5 mt-2">
+          <span class="text-xs font-bold text-cn-red bg-cn-light px-2 py-0.5 rounded-full">M1</span>
+          <span class="text-xs font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-full">M2</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modos -->
+  <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+
+    <!-- MODO 1 -->
+    <div class="swimlane">
+      <div class="mode-hdr" style="background:#C41230;">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+        <span class="text-white">Modo 1 — Urgencias</span>
+      </div>
+      <div class="bg-white p-4 space-y-1">
+
+        <div class="step-card bg-cn-light border border-red-200 rounded-xl p-3.5">
+          <div class="flex items-center gap-2 mb-1">
+            <span class="w-5 h-5 rounded-full bg-cn-red text-white text-xs font-bold flex items-center justify-center shrink-0">1</span>
+            <span class="badge bg-cn-red/10 text-cn-red">Recepción</span>
+          </div>
+          <p class="text-sm font-semibold text-gray-800">Ingreso a Urgencias</p>
+        </div>
+        <div class="arr arr-red"></div>
+
+        <div class="step-card relative bg-orange-50 border border-orange-200 rounded-xl p-3.5">
+          <div class="atag bg-orange-500">
+            <svg width="7" height="7" viewBox="0 0 20 20" fill="currentColor"><path d="M10 2a6 6 0 016 6v1h1a2 2 0 012 2v4a2 2 0 01-2 2H3a2 2 0 01-2-2v-4a2 2 0 012-2h1V8a6 6 0 016-6zm0 2a4 4 0 00-4 4v1h8V8a4 4 0 00-4-4z"/></svg>A2</div>
+          <div class="flex items-center gap-2 mb-1">
+            <span class="w-5 h-5 rounded-full bg-orange-400 text-white text-xs font-bold flex items-center justify-center shrink-0">2</span>
+            <span class="badge bg-gray-100 text-gray-600">Paciente</span>
+          </div>
+          <p class="text-sm font-semibold text-gray-800">Espera sala — Agente informa fila y tiempo</p>
+        </div>
+        <div class="arr arr-red"></div>
+
+        <div class="step-card bg-white border border-red-100 rounded-xl p-3.5">
+          <div class="flex items-center gap-2 mb-1">
+            <span class="w-5 h-5 rounded-full bg-cn-red text-white text-xs font-bold flex items-center justify-center shrink-0">3</span>
+            <span class="badge bg-cn-red/10 text-cn-red">TENS / Enfermera</span>
+          </div>
+          <p class="text-sm font-semibold text-gray-800">Triage clínico en box</p>
+          <p class="text-xs text-gray-500 mt-0.5">Signos vitales + historia clínica</p>
+        </div>
+        <div class="arr arr-red"></div>
+
+        <div class="step-card bg-white border border-blue-100 rounded-xl p-3.5">
+          <div class="flex items-center gap-2 mb-1">
+            <span class="w-5 h-5 rounded-full bg-blue-600 text-white text-xs font-bold flex items-center justify-center shrink-0">4</span>
+            <span class="badge bg-blue-50 text-blue-700">Médico</span>
+          </div>
+          <p class="text-sm font-semibold text-gray-800">Evaluación médica</p>
+        </div>
+        <div class="arr arr-red"></div>
+
+        <div class="step-card bg-blue-50 border border-blue-200 rounded-xl p-3.5">
+          <div class="flex items-center gap-2 mb-1">
+            <span class="w-5 h-5 rounded-full bg-blue-600 text-white text-xs font-bold flex items-center justify-center shrink-0">5</span>
+            <span class="badge bg-blue-100 text-blue-700">Médico</span>
+          </div>
+          <p class="text-sm font-semibold text-gray-800">Plan de tratamiento</p>
+          <p class="text-xs text-gray-500 mt-0.5">Define qué ejecuta el equipo</p>
+        </div>
+        <div class="arr arr-red"></div>
+
+        <div class="parallel-wrap">
+          <span class="parallel-label">Paralelo — área disponible primero</span>
+          <div class="flex gap-2 mt-2 mb-3">
+            <div class="step-card flex-1 bg-white border border-gray-200 rounded-lg p-2.5 shadow-sm text-center">
+              <p class="text-xs font-semibold text-gray-800">Exámenes</p>
+            </div>
+            <div class="step-card flex-1 bg-white border border-gray-200 rounded-lg p-2.5 shadow-sm text-center">
+              <p class="text-xs font-semibold text-gray-800">Medicamentos</p>
+            </div>
+            <div class="step-card flex-1 bg-white border border-gray-200 rounded-lg p-2.5 shadow-sm text-center">
+              <p class="text-xs font-semibold text-gray-800">Rx / Eco</p>
+            </div>
+          </div>
+          <div class="agent-box-card">
+            <div class="flex items-center gap-2">
+              <div class="w-6 h-6 rounded-full bg-purple-600 text-white text-xs font-bold flex items-center justify-center shrink-0">3</div>
+              <p class="text-xs font-bold text-purple-800">Agente Compañero — activo mientras el paciente espera en box</p>
+              <span class="ml-auto text-[9px] bg-purple-600 text-white px-2 py-0.5 rounded-full font-bold uppercase">★ Nuevo</span>
+            </div>
+            <p class="text-xs text-purple-700 mt-1.5 ml-8">Explica cada tratamiento · Avisa qué sigue · Responde dudas de proceso · Elimina el "¿me olvidaron?"</p>
+          </div>
+        </div>
+        <div class="arr arr-red"></div>
+
+        <div class="step-card bg-white border border-red-100 rounded-xl p-3.5">
+          <div class="flex items-center gap-2 mb-1">
+            <span class="w-5 h-5 rounded-full bg-cn-red text-white text-xs font-bold flex items-center justify-center shrink-0">7</span>
+            <span class="badge bg-cn-red/10 text-cn-red">Equipo Clínico</span>
+          </div>
+          <p class="text-sm font-semibold text-gray-800">Evaluación final del estado</p>
+        </div>
+        <div class="arr arr-red"></div>
+
+        <div class="step-card bg-blue-50 border border-blue-200 rounded-xl p-3.5">
+          <div class="flex items-center gap-2 mb-1">
+            <span class="w-5 h-5 rounded-full bg-blue-600 text-white text-xs font-bold flex items-center justify-center shrink-0">8</span>
+            <span class="badge bg-blue-100 text-blue-700">Médico</span>
+          </div>
+          <p class="text-sm font-semibold text-gray-800">Alta médica</p>
+        </div>
+        <div class="arr arr-red"></div>
+
+        <div class="step-card relative bg-teal-50 border border-teal-200 rounded-xl p-3.5">
+          <div class="atag bg-teal-600">
+            <svg width="7" height="7" viewBox="0 0 20 20" fill="currentColor"><path d="M10 2a6 6 0 016 6v1h1a2 2 0 012 2v4a2 2 0 01-2 2H3a2 2 0 01-2-2v-4a2 2 0 012-2h1V8a6 6 0 016-6zm0 2a4 4 0 00-4 4v1h8V8a4 4 0 00-4-4z"/></svg>A4</div>
+          <div class="flex items-center gap-2 mb-1">
+            <span class="w-5 h-5 rounded-full bg-teal-500 text-white text-xs font-bold flex items-center justify-center shrink-0">9</span>
+            <span class="badge bg-amber-50 text-amber-700">Caja / Admin</span>
+          </div>
+          <p class="text-sm font-semibold text-gray-800">Egreso — Alta digital al celular</p>
+        </div>
+        <div class="arr arr-red"></div>
+
+        <div class="step-card relative bg-emerald-50 border border-emerald-200 rounded-xl p-3.5">
+          <div class="atag bg-emerald-600">
+            <svg width="7" height="7" viewBox="0 0 20 20" fill="currentColor"><path d="M10 2a6 6 0 016 6v1h1a2 2 0 012 2v4a2 2 0 01-2 2H3a2 2 0 01-2-2v-4a2 2 0 012-2h1V8a6 6 0 016-6zm0 2a4 4 0 00-4 4v1h8V8a4 4 0 00-4-4z"/></svg>A5</div>
+          <div class="flex items-center gap-2 mb-1">
+            <span class="w-5 h-5 rounded-full bg-amber-500 text-white text-xs font-bold flex items-center justify-center shrink-0">10</span>
+            <span class="badge bg-amber-50 text-amber-700">Caja</span>
+          </div>
+          <p class="text-sm font-semibold text-gray-800">Pago + Oferta Unión Salud</p>
+        </div>
+        <div class="arr arr-red"></div>
+
+        <div class="step-card bg-gray-50 border border-gray-200 rounded-xl p-3.5">
+          <div class="flex items-center gap-2 mb-1">
+            <span class="w-5 h-5 rounded-full bg-gray-400 text-white text-xs font-bold flex items-center justify-center shrink-0">11</span>
+            <span class="badge bg-gray-100 text-gray-600">Paciente</span>
+          </div>
+          <p class="text-sm font-semibold text-gray-800">Retiro con alta digital</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODO 2 -->
+    <div class="swimlane">
+      <div class="mode-hdr bg-blue-600">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+        <span class="text-white">Modo 2 — Paciente Externo</span>
+      </div>
+      <div class="bg-white p-4 space-y-1">
+
+        <div class="step-card bg-blue-50 border border-blue-200 rounded-xl p-3.5">
+          <div class="flex items-center gap-2 mb-1">
+            <span class="w-5 h-5 rounded-full bg-blue-600 text-white text-xs font-bold flex items-center justify-center shrink-0">1</span>
+            <span class="badge bg-blue-100 text-blue-700">Recepción</span>
+          </div>
+          <p class="text-sm font-semibold text-gray-800">Ingreso externo</p>
+        </div>
+        <div class="arr arr-blue"></div>
+
+        <div class="step-card relative bg-orange-50 border border-orange-200 rounded-xl p-3.5">
+          <div class="atag bg-orange-500">
+            <svg width="7" height="7" viewBox="0 0 20 20" fill="currentColor"><path d="M10 2a6 6 0 016 6v1h1a2 2 0 012 2v4a2 2 0 01-2 2H3a2 2 0 01-2-2v-4a2 2 0 012-2h1V8a6 6 0 016-6zm0 2a4 4 0 00-4 4v1h8V8a4 4 0 00-4-4z"/></svg>A2</div>
+          <div class="flex items-center gap-2 mb-1">
+            <span class="w-5 h-5 rounded-full bg-blue-600 text-white text-xs font-bold flex items-center justify-center shrink-0">2</span>
+            <span class="badge bg-gray-100 text-gray-600">Recepción</span>
+          </div>
+          <p class="text-sm font-semibold text-gray-800">Ingreso de prestación(es)</p>
+          <div class="grid grid-cols-2 gap-1 mt-2">
+            <span class="text-xs bg-blue-50 text-blue-700 px-2 py-1 rounded-lg font-medium">Toma de muestra</span>
+            <span class="text-xs bg-blue-50 text-blue-700 px-2 py-1 rounded-lg font-medium">Ecografía</span>
+            <span class="text-xs bg-blue-50 text-blue-700 px-2 py-1 rounded-lg font-medium">Rayos X</span>
+            <span class="text-xs bg-blue-50 text-blue-700 px-2 py-1 rounded-lg font-medium">ECG</span>
+          </div>
+          <p class="text-xs text-gray-400 mt-1.5 italic">Agente informa espera y orden de atención</p>
+        </div>
+        <div class="arr arr-blue"></div>
+
+        <div class="step-card bg-white border border-blue-100 rounded-xl p-3.5">
+          <div class="flex items-center gap-2 mb-1">
+            <span class="w-5 h-5 rounded-full bg-blue-600 text-white text-xs font-bold flex items-center justify-center shrink-0">3</span>
+            <span class="badge bg-cn-red/10 text-cn-red">Clínico</span>
+          </div>
+          <p class="text-sm font-semibold text-gray-800">Realización de prestaciones</p>
+        </div>
+        <div class="arr arr-blue"></div>
+
+        <div class="step-card relative bg-emerald-50 border border-emerald-200 rounded-xl p-3.5">
+          <div class="atag bg-emerald-600">
+            <svg width="7" height="7" viewBox="0 0 20 20" fill="currentColor"><path d="M10 2a6 6 0 016 6v1h1a2 2 0 012 2v4a2 2 0 01-2 2H3a2 2 0 01-2-2v-4a2 2 0 012-2h1V8a6 6 0 016-6zm0 2a4 4 0 00-4 4v1h8V8a4 4 0 00-4-4z"/></svg>A5</div>
+          <div class="flex items-center gap-2 mb-1">
+            <span class="w-5 h-5 rounded-full bg-amber-500 text-white text-xs font-bold flex items-center justify-center shrink-0">4</span>
+            <span class="badge bg-amber-50 text-amber-700">Caja</span>
+          </div>
+          <p class="text-sm font-semibold text-gray-800">Pago + Oferta Unión Salud</p>
+        </div>
+        <div class="arr arr-blue"></div>
+
+        <div class="step-card bg-gray-50 border border-gray-200 rounded-xl p-3.5">
+          <div class="flex items-center gap-2 mb-1">
+            <span class="w-5 h-5 rounded-full bg-gray-400 text-white text-xs font-bold flex items-center justify-center shrink-0">5</span>
+            <span class="badge bg-gray-100 text-gray-600">Recepción</span>
+          </div>
+          <p class="text-sm font-semibold text-gray-800">Despedida</p>
+        </div>
+
+        <div class="mt-3 bg-blue-50 rounded-lg px-4 py-2.5 flex items-start gap-2">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#2563EB" stroke-width="2" class="mt-0.5 shrink-0"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+          <p class="text-xs text-blue-800"><strong>Agente 3 no aplica en externo</strong> — no hay box ni plan de tratamiento. Los agentes 2 y 5 son los de mayor impacto en este modo.</p>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div><!-- /pane-mapa -->
+
+
+<!-- ════════════════════════════════════════
+     TAB 2: FICHAS DE AGENTES
+════════════════════════════════════════ -->
+<div id="pane-fichas" class="tab-pane">
+<div class="space-y-6">
+
+  <!-- ── A1 ORIENTADOR ── -->
+  <div class="agent-fiche">
+    <div class="fiche-hdr bg-indigo-600 text-white">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-full bg-white/20 flex items-center justify-center text-lg font-black">1</div>
+        <div>
+          <p class="text-xs font-bold uppercase tracking-widest text-indigo-200">Orientador</p>
+          <p class="text-lg font-bold leading-tight">Bienvenida e Identificación</p>
+        </div>
+        <div class="ml-auto flex gap-2">
+          <span class="text-xs bg-white/20 text-white px-2 py-0.5 rounded-full font-semibold">Modo 1</span>
+          <span class="text-xs bg-white/20 text-white px-2 py-0.5 rounded-full font-semibold">Modo 2</span>
+        </div>
+      </div>
+    </div>
+    <div class="fiche-body grid-cols-1 md:grid-cols-3">
+
+      <div class="fiche-section md:col-span-1">
+        <h4 class="text-indigo-700">Trigger de activación</h4>
+        <div class="trigger-pill mb-2">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+          <span>Paciente genera ticket en tótem Keirón</span>
+        </div>
+        <p class="text-xs text-gray-500">Inmediato al ticket generado. No espera interacción del paciente.</p>
+
+        <h4 class="text-indigo-700 mt-5">Canales</h4>
+        <div class="flex flex-col gap-2">
+          <span class="channel-pill bg-indigo-50 text-indigo-700 border border-indigo-100">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+            Pantalla tótem
+          </span>
+          <span class="channel-pill bg-green-50 text-green-700 border border-green-100">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z"/><path d="M13.507 21.5h-.003A9.5 9.5 0 013.5 10.5C3.5 5.53 7.525 1.5 12.497 1.5a9.5 9.5 0 019.5 9.5 9.5 9.5 0 01-8.49 9.5z"/></svg>
+            WhatsApp / SMS
+          </span>
+        </div>
+
+        <h4 class="text-indigo-700 mt-5">Métricas</h4>
+        <div class="text-xs text-gray-600 space-y-1.5">
+          <div class="kpi-row">
+            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#6366F1" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+            <span>% identificación correcta socio / no-socio</span>
+          </div>
+          <div class="kpi-row">
+            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#6366F1" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+            <span>% modo asignado correctamente</span>
+          </div>
+          <div class="kpi-row">
+            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#6366F1" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+            <span>Tasa apertura mensaje WhatsApp</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="fiche-section md:col-span-2">
+        <h4 class="text-indigo-700">Scripts</h4>
+
+        <p class="text-xs text-gray-500 font-semibold uppercase tracking-wide mb-2">Pantalla tótem — todos los pacientes</p>
+        <div class="chat-wrap mb-4">
+          <div class="bubble-out">
+            Bienvenido/a a Cruz Nacional 👋<br>
+            Tu número de atención es el <strong>A-047</strong>.<br>
+            Dirígete a recepción cuando escuches tu número.
+          </div>
+        </div>
+
+        <p class="text-xs text-gray-500 font-semibold uppercase tracking-wide mb-2">WhatsApp — paciente socio Unión Salud</p>
+        <div class="chat-wrap mb-4">
+          <div class="bubble-out">
+            Hola <strong>[Nombre]</strong>, bienvenido/a a Cruz Nacional 😊<br>
+            Tu número es el <strong>A-047</strong>. Te avisaremos cuando sea tu turno.
+          </div>
+          <div class="bubble-out">
+            ✅ Estamos viendo que eres socio Unión Salud — tus beneficios están activos para esta atención.
+          </div>
+        </div>
+
+        <p class="text-xs text-gray-500 font-semibold uppercase tracking-wide mb-2">WhatsApp — paciente sin membresía</p>
+        <div class="chat-wrap">
+          <div class="bubble-out">
+            Hola <strong>[Nombre]</strong>, bienvenido/a a Cruz Nacional 👋<br>
+            Tu número es el <strong>A-047</strong>. Te avisamos cuando sea tu turno.
+          </div>
+          <div class="bubble-sys">⚙️ Interno: No ofrecer membresía en este momento. El agente 5 toma el rol comercial al final.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── A2 CONTENEDOR ── -->
+  <div class="agent-fiche">
+    <div class="fiche-hdr bg-orange-500 text-white">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-full bg-white/20 flex items-center justify-center text-lg font-black">2</div>
+        <div>
+          <p class="text-xs font-bold uppercase tracking-widest text-orange-100">Contenedor</p>
+          <p class="text-lg font-bold leading-tight">Espera Activa</p>
+        </div>
+        <div class="ml-auto flex gap-2">
+          <span class="text-xs bg-white/20 text-white px-2 py-0.5 rounded-full font-semibold">Modo 1</span>
+          <span class="text-xs bg-white/20 text-white px-2 py-0.5 rounded-full font-semibold">Modo 2</span>
+        </div>
+      </div>
+    </div>
+    <div class="fiche-body grid-cols-1 md:grid-cols-3">
+
+      <div class="fiche-section md:col-span-1">
+        <h4 class="text-orange-600">Trigger de activación</h4>
+        <div class="trigger-pill mb-2">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+          <span>Paciente registrado en recepción → pasa a espera</span>
+        </div>
+        <p class="text-xs text-gray-500">Actualiza automáticamente cuando la posición en fila cambia.</p>
+
+        <h4 class="text-orange-600 mt-5">Canales</h4>
+        <div class="flex flex-col gap-2">
+          <span class="channel-pill bg-green-50 text-green-700 border border-green-100">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z"/></svg>
+            WhatsApp
+          </span>
+          <span class="channel-pill bg-gray-50 text-gray-700 border border-gray-200">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+            Pantalla sala de espera
+          </span>
+        </div>
+
+        <h4 class="text-orange-600 mt-5">Métricas</h4>
+        <div class="text-xs text-gray-600 space-y-1.5">
+          <div class="kpi-row">
+            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#F97316" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+            <span>Precisión tiempo estimado vs real</span>
+          </div>
+          <div class="kpi-row">
+            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#F97316" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+            <span>Tasa abandono sala de espera</span>
+          </div>
+          <div class="kpi-row">
+            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#F97316" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+            <span>NPS pregunta "¿te mantuvimos informado?"</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="fiche-section md:col-span-2">
+        <h4 class="text-orange-600">Scripts</h4>
+
+        <p class="text-xs text-gray-500 font-semibold uppercase tracking-wide mb-2">Mensaje inicial al registrarse</p>
+        <div class="chat-wrap mb-4">
+          <div class="bubble-out">
+            Ya quedaste registrado/a, <strong>[Nombre]</strong> 👍<br>
+            Hay <strong>[X] personas</strong> antes que tú en urgencias.<br>
+            Tiempo estimado de espera: <strong>[Y] minutos</strong>.<br>
+            Quédate en la sala de espera — te llamamos.
+          </div>
+        </div>
+
+        <p class="text-xs text-gray-500 font-semibold uppercase tracking-wide mb-2">Actualización — casi es tu turno</p>
+        <div class="chat-wrap mb-4">
+          <div class="bubble-out">
+            ¡Ya casi, <strong>[Nombre]</strong>! 🔔<br>
+            Eres el/la siguiente en ser llamado/a.<br>
+            Por favor permanece en la sala de espera.
+          </div>
+        </div>
+
+        <p class="text-xs text-gray-500 font-semibold uppercase tracking-wide mb-2">Si hay demora inesperada</p>
+        <div class="chat-wrap">
+          <div class="bubble-out">
+            <strong>[Nombre]</strong>, hay más demanda de lo habitual en este momento.<br>
+            Estimamos que te atenderemos en los próximos <strong>[X] minutos</strong>.<br>
+            Agradecemos tu paciencia 🙏
+          </div>
+          <div class="bubble-sys">⚙️ Interno: Activar este mensaje si la espera supera 1.5× el tiempo estimado original.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── A3 COMPAÑERO ── -->
+  <div class="agent-fiche border-2 border-purple-400">
+    <div class="fiche-hdr bg-purple-600 text-white">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-full bg-white/20 flex items-center justify-center text-lg font-black">3</div>
+        <div>
+          <p class="text-xs font-bold uppercase tracking-widest text-purple-200">Compañero ★ El más crítico</p>
+          <p class="text-lg font-bold leading-tight">Acompañamiento en Box</p>
+        </div>
+        <div class="ml-auto flex gap-2">
+          <span class="text-xs bg-white/20 text-white px-2 py-0.5 rounded-full font-semibold">Solo Modo 1</span>
+        </div>
+      </div>
+    </div>
+    <div class="fiche-body grid-cols-1 md:grid-cols-3">
+
+      <div class="fiche-section md:col-span-1">
+        <h4 class="text-purple-700">Trigger de activación</h4>
+        <div class="trigger-pill mb-2">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+          <span>Médico registra plan de tratamiento en sistema</span>
+        </div>
+        <p class="text-xs text-gray-500">Activo durante toda la fase de tratamientos paralelos. Se actualiza por cada paso completado.</p>
+
+        <h4 class="text-purple-700 mt-5">Canales</h4>
+        <div class="flex flex-col gap-2">
+          <span class="channel-pill bg-purple-50 text-purple-700 border border-purple-100">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="2" width="14" height="20" rx="2"/><circle cx="12" cy="17" r="1"/></svg>
+            Tablet en box (pantalla)
+          </span>
+          <span class="channel-pill bg-green-50 text-green-700 border border-green-100">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z"/></svg>
+            WhatsApp (si no hay tablet)
+          </span>
+        </div>
+
+        <h4 class="text-purple-700 mt-5">Métricas</h4>
+        <div class="text-xs text-gray-600 space-y-1.5">
+          <div class="kpi-row">
+            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#9333EA" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+            <span>NPS en box (pregunta específica)</span>
+          </div>
+          <div class="kpi-row">
+            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#9333EA" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+            <span>% pacientes que interactúan con el agente</span>
+          </div>
+          <div class="kpi-row">
+            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#9333EA" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+            <span>% "¿Te mantuvieron informado en box?"</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="fiche-section md:col-span-2">
+        <h4 class="text-purple-700">Scripts — secuencia durante tratamientos</h4>
+
+        <p class="text-xs text-gray-500 font-semibold uppercase tracking-wide mb-2">1 · Mensaje inicial — al registrar el plan</p>
+        <div class="chat-wrap mb-4">
+          <div class="bubble-out">
+            Hola <strong>[Nombre]</strong> 👋 El/La Dr./Dra. <strong>[X]</strong> ya revisó tu ficha y dejó indicaciones para tu equipo.<br><br>
+            Tu plan de atención de hoy incluye:<br>
+            ☐ Examen de laboratorio<br>
+            ☐ Administración de medicamento<br>
+            ☐ Radiografía<br><br>
+            El equipo irá completando cada paso. Puedes preguntarme lo que necesites. 😊
+          </div>
+        </div>
+
+        <p class="text-xs text-gray-500 font-semibold uppercase tracking-wide mb-2">2 · Cuando inicia un tratamiento</p>
+        <div class="chat-wrap mb-4">
+          <div class="bubble-out">
+            Ahora el equipo te está realizando tu <strong>examen de laboratorio</strong> 🔬<br>
+            Esto toma aprox. <strong>10 minutos</strong>.<br>
+            Te aviso cuando terminemos y qué sigue.
+          </div>
+        </div>
+
+        <p class="text-xs text-gray-500 font-semibold uppercase tracking-wide mb-2">3 · Entre tratamientos (transición)</p>
+        <div class="chat-wrap mb-4">
+          <div class="bubble-out">
+            ✅ Listo el laboratorio.<br>
+            Ahora esperamos que el área de <strong>radiología</strong> esté disponible. Ya vienen por ti.
+          </div>
+        </div>
+
+        <p class="text-xs text-gray-500 font-semibold uppercase tracking-wide mb-2">4 · Si la espera entre tratamientos se alarga</p>
+        <div class="chat-wrap mb-4">
+          <div class="bubble-out">
+            <strong>[Nombre]</strong>, sabemos que la espera puede sentirse larga.<br>
+            El equipo está trabajando en tu atención — el área de radiología está ocupada en este momento y viene en cuanto pueda.<br>
+            ¿Tienes alguna duda sobre tu atención? Puedes escribirme aquí.
+          </div>
+        </div>
+
+        <p class="text-xs text-gray-500 font-semibold uppercase tracking-wide mb-2">5 · Todos los tratamientos completados</p>
+        <div class="chat-wrap">
+          <div class="bubble-out">
+            ¡Todo listo, <strong>[Nombre]</strong>! ✅✅✅<br>
+            Se completaron todos tus tratamientos.<br>
+            El equipo clínico está preparando el resumen para el médico.<br>
+            En breve el/la Dr./Dra. <strong>[X]</strong> pasa a darte el alta.
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── A4 INFORMADOR ── -->
+  <div class="agent-fiche">
+    <div class="fiche-hdr bg-teal-600 text-white">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-full bg-white/20 flex items-center justify-center text-lg font-black">4</div>
+        <div>
+          <p class="text-xs font-bold uppercase tracking-widest text-teal-100">Informador</p>
+          <p class="text-lg font-bold leading-tight">Alta Digital e Indicaciones</p>
+        </div>
+        <div class="ml-auto">
+          <span class="text-xs bg-white/20 text-white px-2 py-0.5 rounded-full font-semibold">Solo Modo 1</span>
+        </div>
+      </div>
+    </div>
+    <div class="fiche-body grid-cols-1 md:grid-cols-3">
+
+      <div class="fiche-section md:col-span-1">
+        <h4 class="text-teal-700">Trigger de activación</h4>
+        <div class="trigger-pill mb-2">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+          <span>Médico firma el alta en sistema</span>
+        </div>
+        <p class="text-xs text-gray-500">Inmediato al alta. El paciente recibe el mensaje antes de llegar a egreso.</p>
+
+        <h4 class="text-teal-700 mt-5">Canales</h4>
+        <div class="flex flex-col gap-2">
+          <span class="channel-pill bg-green-50 text-green-700 border border-green-100">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z"/></svg>
+            WhatsApp
+          </span>
+          <span class="channel-pill bg-gray-50 text-gray-700 border border-gray-200">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+            Email (secundario)
+          </span>
+        </div>
+
+        <h4 class="text-teal-700 mt-5">Métricas</h4>
+        <div class="text-xs text-gray-600 space-y-1.5">
+          <div class="kpi-row">
+            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#0D9488" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+            <span>% altas entregadas digitalmente</span>
+          </div>
+          <div class="kpi-row">
+            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#0D9488" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+            <span>% lectura del mensaje (apertura)</span>
+          </div>
+          <div class="kpi-row">
+            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#0D9488" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+            <span>% agendamiento de control sugerido</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="fiche-section md:col-span-2">
+        <h4 class="text-teal-700">Scripts</h4>
+
+        <p class="text-xs text-gray-500 font-semibold uppercase tracking-wide mb-2">Mensaje principal — al firmar el alta</p>
+        <div class="chat-wrap mb-4">
+          <div class="bubble-out">
+            ¡Ya está tu alta, <strong>[Nombre]</strong>! 🎉<br>
+            El/La Dr./Dra. <strong>[X]</strong> te da el alta.<br>
+            Dirígete a la zona de egreso para recoger tus documentos físicos.
+          </div>
+          <div class="bubble-out">
+            📋 <strong>Tus indicaciones de hoy:</strong><br><br>
+            💊 <strong>[Medicamento]</strong> — [dosis] cada [frecuencia] por [duración]<br>
+            🚫 Reposo relativo por <strong>[X] días</strong><br>
+            🌡️ Controla fiebre: si supera 38.5°C consulta de nuevo<br>
+            📅 Control de seguimiento sugerido en <strong>[X] días</strong>
+          </div>
+          <div class="bubble-out">
+            ¿Tienes dudas sobre tus indicaciones? Responde este mensaje y te ayudamos.
+          </div>
+        </div>
+
+        <p class="text-xs text-gray-500 font-semibold uppercase tracking-wide mb-2">Si tiene control de seguimiento sugerido</p>
+        <div class="chat-wrap">
+          <div class="bubble-out">
+            ¿Quieres que te agendemos tu control de seguimiento en Cruz Nacional?<br>
+            Solo responde <strong>SÍ</strong> y te enviamos las horas disponibles. 📆
+          </div>
+          <div class="bubble-in">Sí</div>
+          <div class="bubble-out">
+            Perfecto ✅ En los próximos minutos te enviamos opciones de horario. ¡Que te mejores pronto!
+          </div>
+          <div class="bubble-sys">⚙️ Interno: Si responde SÍ → generar lead para agenda y derivar a recepción.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── A5 COMERCIAL ── -->
+  <div class="agent-fiche">
+    <div class="fiche-hdr bg-emerald-600 text-white">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-full bg-white/20 flex items-center justify-center text-lg font-black">5</div>
+        <div>
+          <p class="text-xs font-bold uppercase tracking-widest text-emerald-100">Comercial</p>
+          <p class="text-lg font-bold leading-tight">Oferta Unión Salud</p>
+        </div>
+        <div class="ml-auto flex gap-2">
+          <span class="text-xs bg-white/20 text-white px-2 py-0.5 rounded-full font-semibold">Modo 1</span>
+          <span class="text-xs bg-white/20 text-white px-2 py-0.5 rounded-full font-semibold">Modo 2</span>
+        </div>
+      </div>
+    </div>
+    <div class="fiche-body grid-cols-1 md:grid-cols-3">
+
+      <div class="fiche-section md:col-span-1">
+        <h4 class="text-emerald-700">Trigger de activación</h4>
+        <div class="trigger-pill mb-1">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+          <span>Paciente no-socio genera cuenta en caja</span>
+        </div>
+        <div class="trigger-pill mt-1">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+          <span>30 min post-pago (seguimiento WhatsApp)</span>
+        </div>
+        <p class="text-xs text-gray-500 mt-2">Solo activar post-experiencia positiva. Si hay reclamo abierto → no activar.</p>
+
+        <h4 class="text-emerald-700 mt-5">Canales</h4>
+        <div class="flex flex-col gap-2">
+          <span class="channel-pill bg-gray-50 text-gray-700 border border-gray-200">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/></svg>
+            Pantalla caja (alerta interna cajero)
+          </span>
+          <span class="channel-pill bg-green-50 text-green-700 border border-green-100">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z"/></svg>
+            WhatsApp post-pago
+          </span>
+        </div>
+
+        <h4 class="text-emerald-700 mt-5">Métricas</h4>
+        <div class="text-xs text-gray-600 space-y-1.5">
+          <div class="kpi-row">
+            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#059669" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+            <span>Offer rate (% ofrecidos / elegibles)</span>
+          </div>
+          <div class="kpi-row">
+            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#059669" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+            <span>Tasa conversión a membresía</span>
+          </div>
+          <div class="kpi-row">
+            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#059669" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+            <span>Tasa respuesta WhatsApp post-pago</span>
+          </div>
+          <div class="kpi-row">
+            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#059669" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+            <span>Ahorro comunicado vs ahorro real</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="fiche-section md:col-span-2">
+        <h4 class="text-emerald-700">Scripts</h4>
+
+        <p class="text-xs text-gray-500 font-semibold uppercase tracking-wide mb-2">Pantalla caja — alerta interna para el cajero (no la ve el paciente)</p>
+        <div class="mb-4">
+          <div class="bubble-sys">
+            ⚙️ Paciente <strong>[Nombre]</strong> — sin membresía.<br>
+            Total a cobrar hoy: <strong>$[monto]</strong><br>
+            Ahorro estimado si fuera socio US: <strong>$[ahorro]</strong><br>
+            → Ofrecer membresía al cobrar. Script sugerido disponible.
+          </div>
+        </div>
+
+        <p class="text-xs text-gray-500 font-semibold uppercase tracking-wide mb-2">En caja — el cajero ofrece (speech)</p>
+        <div class="mb-4 bg-amber-50 border border-amber-200 rounded-xl p-4 text-sm text-amber-900 leading-relaxed">
+          <p class="text-xs font-bold text-amber-700 uppercase mb-2">💬 Script para cajero</p>
+          "Con la membresía de Unión Salud, la atención de hoy te habría costado <strong>$[monto con descuento]</strong> en vez de <strong>$[monto full]</strong>. ¿Te interesa que te explique cómo funciona?"
+        </div>
+
+        <p class="text-xs text-gray-500 font-semibold uppercase tracking-wide mb-2">WhatsApp — 30 min después del pago</p>
+        <div class="chat-wrap mb-4">
+          <div class="bubble-out">
+            Hola <strong>[Nombre]</strong>, gracias por visitarnos hoy en Cruz Nacional 💙
+          </div>
+          <div class="bubble-out">
+            Tu atención de hoy costó <strong>$[total]</strong>.<br><br>
+            Como socio Unión Salud habrías pagado solo <strong>$[con descuento]</strong> — un ahorro de <strong>$[diferencia]</strong> en esta sola visita.
+          </div>
+          <div class="bubble-out">
+            La membresía mensual es de <strong>$[cuota]</strong>.<br>
+            Con el ahorro de hoy ya cubriste <strong>[X] meses</strong> de membresía.<br><br>
+            ¿Quieres que un ejecutivo te explique los beneficios?<br>Responde <strong>SÍ</strong> y te llamamos en menos de 2 horas.
+          </div>
+          <div class="bubble-sys">⚙️ Interno: Si responde SÍ → crear lead en CRM con datos de la visita y monto cobrado. Asignar a ejecutivo disponible.</div>
+        </div>
+
+        <p class="text-xs text-gray-500 font-semibold uppercase tracking-wide mb-2">Si ya es socio — mensaje post-visita</p>
+        <div class="chat-wrap">
+          <div class="bubble-out">
+            Hola <strong>[Nombre]</strong>, gracias por tu visita de hoy 💙<br>
+            Recuerda que como socio Unión Salud puedes consultar tus beneficios disponibles en cualquier momento.
+          </div>
+          <div class="bubble-sys">⚙️ No mostrar cálculo de ahorro ni oferta de membresía si ya es socio activo.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+</div><!-- /pane-fichas -->
+
+
+<!-- ════════════════════════════════════════
+     TAB 3: REGLAS DE CONVERSACIÓN
+════════════════════════════════════════ -->
+<div id="pane-reglas" class="tab-pane">
+<div class="space-y-8">
+
+  <!-- ══ A3 CONVERSACIÓN INTERACTIVA ══ -->
+  <div>
+    <div class="flex items-center gap-3 mb-4">
+      <div class="w-9 h-9 rounded-full bg-purple-600 text-white text-base font-black flex items-center justify-center">3</div>
+      <div>
+        <p class="text-xs font-bold uppercase tracking-widest text-purple-600">Agente Compañero</p>
+        <h2 class="text-lg font-bold text-gray-900">Guía de conversación interactiva en box</h2>
+      </div>
+    </div>
+
+    <!-- Principio rector -->
+    <div class="bg-purple-50 border border-purple-200 rounded-xl px-5 py-4 mb-5 flex items-start gap-3">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#7C3AED" stroke-width="2" class="shrink-0 mt-0.5"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+      <div>
+        <p class="text-sm font-bold text-purple-900 mb-1">Principio rector del Agente 3</p>
+        <p class="text-sm text-purple-800">Responde preguntas de <strong>PROCESO</strong> (qué está pasando, cuánto falta, qué viene después). <strong>Nunca responde preguntas CLÍNICAS</strong> (diagnóstico, significado de resultados, dosis, si puede o no hacer algo por su condición). Ante la duda: escalar al equipo clínico.</p>
+      </div>
+    </div>
+
+    <!-- Tabla de intents -->
+    <div class="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden mb-6">
+      <div class="bg-gray-50 px-5 py-3 border-b border-gray-200 grid grid-cols-12 gap-3">
+        <p class="col-span-3 text-xs font-bold text-gray-500 uppercase tracking-wide">Intención del paciente</p>
+        <p class="col-span-1 text-xs font-bold text-gray-500 uppercase tracking-wide text-center">Escalar</p>
+        <p class="col-span-8 text-xs font-bold text-gray-500 uppercase tracking-wide">Respuesta del agente</p>
+      </div>
+
+      <!-- Intent 1 -->
+      <div class="px-5 py-4 border-b border-gray-100 grid grid-cols-12 gap-3 items-start">
+        <div class="col-span-3">
+          <p class="text-sm font-semibold text-gray-800">Tiempo de espera</p>
+          <p class="text-xs text-gray-500 mt-0.5 italic">"¿Cuánto falta?" · "¿Cuánto tiempo más?"</p>
+        </div>
+        <div class="col-span-1 flex justify-center pt-0.5">
+          <span class="w-6 h-6 rounded-full bg-green-100 flex items-center justify-center">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#16A34A" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>
+          </span>
+        </div>
+        <div class="col-span-8 chat-wrap">
+          <div class="bubble-out">Según tu plan de atención, te quedan aprox. <strong>[X] minutos</strong> más en box. El equipo está completando <strong>[tratamiento en curso]</strong> — ya queda poco 💪</div>
+        </div>
+      </div>
+
+      <!-- Intent 2 -->
+      <div class="px-5 py-4 border-b border-gray-100 grid grid-cols-12 gap-3 items-start">
+        <div class="col-span-3">
+          <p class="text-sm font-semibold text-gray-800">Próximo paso</p>
+          <p class="text-xs text-gray-500 mt-0.5 italic">"¿Qué me van a hacer ahora?" · "¿Qué sigue?"</p>
+        </div>
+        <div class="col-span-1 flex justify-center pt-0.5">
+          <span class="w-6 h-6 rounded-full bg-green-100 flex items-center justify-center">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#16A34A" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>
+          </span>
+        </div>
+        <div class="col-span-8 chat-wrap">
+          <div class="bubble-out">El siguiente paso es <strong>[nombre del tratamiento]</strong>. El equipo viene a buscarte en cuanto el área esté disponible. Ya no falta mucho 😊</div>
+        </div>
+      </div>
+
+      <!-- Intent 3 -->
+      <div class="px-5 py-4 border-b border-gray-100 grid grid-cols-12 gap-3 items-start">
+        <div class="col-span-3">
+          <p class="text-sm font-semibold text-gray-800">Explicación de procedimiento</p>
+          <p class="text-xs text-gray-500 mt-0.5 italic">"¿Para qué es la radiografía?" · "¿Qué me van a inyectar?"</p>
+        </div>
+        <div class="col-span-1 flex justify-center pt-0.5">
+          <span class="w-6 h-6 rounded-full bg-green-100 flex items-center justify-center">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#16A34A" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>
+          </span>
+        </div>
+        <div class="col-span-8 chat-wrap">
+          <div class="bubble-out">La <strong>radiografía</strong> es una imagen que le ayuda al médico a ver mejor lo que está pasando internamente. Es rápida e indolora — dura menos de 5 minutos.<br><br>Si tienes dudas sobre por qué el médico la indicó, puedes preguntarle directamente cuando pase a verte.</div>
+        </div>
+      </div>
+
+      <!-- Intent 4 — DOLOR / MALESTAR → ESCALAR -->
+      <div class="px-5 py-4 border-b border-gray-100 grid grid-cols-12 gap-3 items-start bg-red-50">
+        <div class="col-span-3">
+          <p class="text-sm font-semibold text-red-800">Dolor o malestar 🚨</p>
+          <p class="text-xs text-red-600 mt-0.5 italic">"Me duele mucho" · "Me siento peor" · "Estoy mal"</p>
+        </div>
+        <div class="col-span-1 flex justify-center pt-0.5">
+          <span class="w-6 h-6 rounded-full bg-red-200 flex items-center justify-center">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#DC2626" stroke-width="3"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          </span>
+        </div>
+        <div class="col-span-8 space-y-2">
+          <div class="chat-wrap">
+            <div class="bubble-out">Entiendo, <strong>[Nombre]</strong>. Voy a avisarle al equipo clínico ahora mismo para que vengan a verte. ¿Puedes describirme brevemente dónde te duele o qué sientes?</div>
+          </div>
+          <div class="bubble-sys">🚨 ESCALAR INMEDIATO — Notificar a TENS / enfermera de turno. Incluir descripción del paciente en la alerta. No responder más hasta que el clínico confirme que llegó.</div>
+        </div>
+      </div>
+
+      <!-- Intent 5 — ¿Me puedo ir? -->
+      <div class="px-5 py-4 border-b border-gray-100 grid grid-cols-12 gap-3 items-start">
+        <div class="col-span-3">
+          <p class="text-sm font-semibold text-gray-800">Quiere retirarse</p>
+          <p class="text-xs text-gray-500 mt-0.5 italic">"¿Me puedo ir?" · "Ya me siento bien" · "Me quiero ir"</p>
+        </div>
+        <div class="col-span-1 flex justify-center pt-0.5">
+          <span class="w-6 h-6 rounded-full bg-amber-100 flex items-center justify-center">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#D97706" stroke-width="2.5"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          </span>
+        </div>
+        <div class="col-span-8 space-y-2">
+          <div class="chat-wrap">
+            <div class="bubble-out">Me alegra que te sientas mejor 😊 El alta la da el médico después de revisar todos tus resultados — es para asegurarse de que estés bien antes de irte.<br><br>¿Quieres que le avise al equipo que ya te sientes mejor para que el médico pase a verte antes?</div>
+          </div>
+          <div class="bubble-sys">⚙️ Si insiste en irse → informar al TENS de turno. No bloquear activamente la salida — registrar retiro voluntario.</div>
+        </div>
+      </div>
+
+      <!-- Intent 6 — Familiar -->
+      <div class="px-5 py-4 border-b border-gray-100 grid grid-cols-12 gap-3 items-start">
+        <div class="col-span-3">
+          <p class="text-sm font-semibold text-gray-800">Quiere un acompañante</p>
+          <p class="text-xs text-gray-500 mt-0.5 italic">"¿Puede entrar mi familiar?" · "Quiero que esté mi mamá"</p>
+        </div>
+        <div class="col-span-1 flex justify-center pt-0.5">
+          <span class="w-6 h-6 rounded-full bg-green-100 flex items-center justify-center">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#16A34A" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>
+          </span>
+        </div>
+        <div class="col-span-8 chat-wrap">
+          <div class="bubble-out">Entiendo que quieras compañía. Voy a consultarle al equipo si es posible en este momento — en urgencias depende de la disponibilidad del box y el estado de los otros pacientes.<br><br>Te confirmo en un momento ✅</div>
+          <div class="bubble-sys">⚙️ Consultar a TENS si hay espacio para acompañante. Responder según disponibilidad.</div>
+        </div>
+      </div>
+
+      <!-- Intent 7 — Necesidad básica -->
+      <div class="px-5 py-4 border-b border-gray-100 grid grid-cols-12 gap-3 items-start">
+        <div class="col-span-3">
+          <p class="text-sm font-semibold text-gray-800">Necesidad básica</p>
+          <p class="text-xs text-gray-500 mt-0.5 italic">"Necesito ir al baño" · "Tengo sed" · "Tengo frío"</p>
+        </div>
+        <div class="col-span-1 flex justify-center pt-0.5">
+          <span class="w-6 h-6 rounded-full bg-green-100 flex items-center justify-center">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#16A34A" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>
+          </span>
+        </div>
+        <div class="col-span-8 chat-wrap">
+          <div class="bubble-out">Claro, puedes avisarle a cualquier miembro del equipo que está en el pasillo — ellos te van a indicar dónde está el baño / te traen agua / te consiguen una frazada. ¡No dudes en pedirlo! 🙌</div>
+        </div>
+      </div>
+
+      <!-- Intent 8 — Pregunta clínica → ESCALAR -->
+      <div class="px-5 py-4 grid grid-cols-12 gap-3 items-start bg-amber-50">
+        <div class="col-span-3">
+          <p class="text-sm font-semibold text-amber-800">Pregunta clínica</p>
+          <p class="text-xs text-amber-600 mt-0.5 italic">"¿Qué salió en mi examen?" · "¿Es grave?" · "¿Puedo tomar agua?"</p>
+        </div>
+        <div class="col-span-1 flex justify-center pt-0.5">
+          <span class="w-6 h-6 rounded-full bg-amber-200 flex items-center justify-center">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#D97706" stroke-width="2.5"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/></svg>
+          </span>
+        </div>
+        <div class="col-span-8 space-y-2">
+          <div class="chat-wrap">
+            <div class="bubble-out">Esa pregunta la responde directamente el/la Dr./Dra. <strong>[X]</strong> — ellos tienen toda la información de tu caso y te pueden explicar bien.<br><br>¿Quieres que le avise al equipo que tienes una consulta para el médico?</div>
+          </div>
+          <div class="bubble-sys">⚙️ Nunca responder preguntas sobre resultados, diagnóstico, dosis o decisiones clínicas. Derivar siempre al médico o al TENS.</div>
+        </div>
+      </div>
+
+    </div><!-- /tabla intents -->
+
+    <!-- Árbol de escalamiento -->
+    <div class="bg-white rounded-xl border border-gray-200 shadow-sm p-5">
+      <h3 class="text-sm font-bold text-gray-800 mb-3">Protocolo de escalamiento — Agente 3</h3>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+        <div class="bg-green-50 border border-green-200 rounded-lg p-4">
+          <p class="text-xs font-bold text-green-700 uppercase tracking-wide mb-2">✅ Responde solo</p>
+          <ul class="text-xs text-green-800 space-y-1">
+            <li>· Tiempo estimado de espera</li>
+            <li>· Qué tratamiento se está haciendo</li>
+            <li>· Qué viene después en el plan</li>
+            <li>· Descripción general de procedimientos</li>
+            <li>· Dónde está el baño / cómo pedir ayuda</li>
+            <li>· Si puede entrar un familiar (consulta)</li>
+          </ul>
+        </div>
+        <div class="bg-amber-50 border border-amber-200 rounded-lg p-4">
+          <p class="text-xs font-bold text-amber-700 uppercase tracking-wide mb-2">⚠️ Responde + avisa</p>
+          <ul class="text-xs text-amber-800 space-y-1">
+            <li>· Quiere retirarse voluntariamente</li>
+            <li>· Lleva más de 45 min sin contacto del equipo</li>
+            <li>· Está ansioso o llorando</li>
+            <li>· Pregunta por resultados de exámenes</li>
+          </ul>
+        </div>
+        <div class="bg-red-50 border border-red-200 rounded-lg p-4">
+          <p class="text-xs font-bold text-red-700 uppercase tracking-wide mb-2">🚨 Escala inmediato</p>
+          <ul class="text-xs text-red-800 space-y-1">
+            <li>· Dolor intenso o que empeoró</li>
+            <li>· Se siente peor que al llegar</li>
+            <li>· Dificultad para respirar</li>
+            <li>· Pérdida de consciencia o confusión</li>
+            <li>· Cualquier emergencia dentro del box</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ A5 CRITERIOS DE ACTIVACIÓN ══ -->
+  <div>
+    <div class="flex items-center gap-3 mb-4">
+      <div class="w-9 h-9 rounded-full bg-emerald-600 text-white text-base font-black flex items-center justify-center">5</div>
+      <div>
+        <p class="text-xs font-bold uppercase tracking-widest text-emerald-600">Agente Comercial</p>
+        <h2 class="text-lg font-bold text-gray-900">Criterios de activación — cuándo SÍ y cuándo NO ofrecer</h2>
+      </div>
+    </div>
+
+    <!-- Principio rector -->
+    <div class="bg-emerald-50 border border-emerald-200 rounded-xl px-5 py-4 mb-5 flex items-start gap-3">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#059669" stroke-width="2" class="shrink-0 mt-0.5"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+      <div>
+        <p class="text-sm font-bold text-emerald-900 mb-1">Principio rector del Agente 5</p>
+        <p class="text-sm text-emerald-800">Una oferta en el momento equivocado hace más daño que no ofrecer. La membresía se ofrece solo después de una <strong>experiencia positiva o neutral completada</strong>. Si hay alguna señal de mala experiencia, reclamo, o estado emocional alterado → no activar.</p>
+      </div>
+    </div>
+
+    <!-- Tres columnas: SÍ / NO / DELAY -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+
+      <!-- SÍ -->
+      <div class="bg-white rounded-xl border-2 border-green-400 shadow-sm overflow-hidden">
+        <div class="bg-green-500 text-white px-4 py-3 font-bold text-sm flex items-center gap-2">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+          ACTIVAR — ofrecer ahora
+        </div>
+        <div class="p-4 space-y-2">
+          <div class="flex items-start gap-2 text-xs text-gray-700">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#16A34A" stroke-width="2" class="shrink-0 mt-0.5"><polyline points="20 6 9 17 4 12"/></svg>
+            <span>Paciente <strong>sin membresía activa</strong></span>
+          </div>
+          <div class="flex items-start gap-2 text-xs text-gray-700">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#16A34A" stroke-width="2" class="shrink-0 mt-0.5"><polyline points="20 6 9 17 4 12"/></svg>
+            <span>Atención completada <strong>sin incidentes registrados</strong></span>
+          </div>
+          <div class="flex items-start gap-2 text-xs text-gray-700">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#16A34A" stroke-width="2" class="shrink-0 mt-0.5"><polyline points="20 6 9 17 4 12"/></svg>
+            <span>Sin reclamo abierto en los <strong>últimos 30 días</strong></span>
+          </div>
+          <div class="flex items-start gap-2 text-xs text-gray-700">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#16A34A" stroke-width="2" class="shrink-0 mt-0.5"><polyline points="20 6 9 17 4 12"/></svg>
+            <span>No declinó oferta en los <strong>últimos 90 días</strong></span>
+          </div>
+          <div class="flex items-start gap-2 text-xs text-gray-700">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#16A34A" stroke-width="2" class="shrink-0 mt-0.5"><polyline points="20 6 9 17 4 12"/></svg>
+            <span>Mayor de edad <strong>o tutor adulto presente</strong></span>
+          </div>
+          <div class="flex items-start gap-2 text-xs text-gray-700">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#16A34A" stroke-width="2" class="shrink-0 mt-0.5"><polyline points="20 6 9 17 4 12"/></svg>
+            <span>Visita con <strong>pago propio</strong> (no convenio 100% cubierto)</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- NO -->
+      <div class="bg-white rounded-xl border-2 border-red-400 shadow-sm overflow-hidden">
+        <div class="bg-red-500 text-white px-4 py-3 font-bold text-sm flex items-center gap-2">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          BLOQUEAR — no ofrecer
+        </div>
+        <div class="p-4 space-y-2">
+          <div class="flex items-start gap-2 text-xs text-gray-700">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#DC2626" stroke-width="2" class="shrink-0 mt-0.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            <span>Paciente <strong>ya es socio activo</strong></span>
+          </div>
+          <div class="flex items-start gap-2 text-xs text-gray-700">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#DC2626" stroke-width="2" class="shrink-0 mt-0.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            <span><strong>Reclamo abierto</strong> en los últimos 30 días</span>
+          </div>
+          <div class="flex items-start gap-2 text-xs text-gray-700">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#DC2626" stroke-width="2" class="shrink-0 mt-0.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            <span>Declinó oferta en los <strong>últimos 90 días</strong></span>
+          </div>
+          <div class="flex items-start gap-2 text-xs text-gray-700">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#DC2626" stroke-width="2" class="shrink-0 mt-0.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            <span>NPS post-visita <strong>≤ 6</strong> (si está disponible)</span>
+          </div>
+          <div class="flex items-start gap-2 text-xs text-gray-700">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#DC2626" stroke-width="2" class="shrink-0 mt-0.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            <span>Paciente <strong>menor sin tutor</strong> adulto presente</span>
+          </div>
+          <div class="flex items-start gap-2 text-xs text-gray-700">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#DC2626" stroke-width="2" class="shrink-0 mt-0.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            <span>Visita con <strong>resultado final negativo</strong> del Agente 3 (escaló malestar)</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- DELAY -->
+      <div class="bg-white rounded-xl border-2 border-amber-400 shadow-sm overflow-hidden">
+        <div class="bg-amber-500 text-white px-4 py-3 font-bold text-sm flex items-center gap-2">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          DELAY — esperar 7 días
+        </div>
+        <div class="p-4 space-y-2">
+          <div class="flex items-start gap-2 text-xs text-gray-700">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#D97706" stroke-width="2" class="shrink-0 mt-0.5"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            <span>Visita de <strong>alta complejidad</strong> (UCI, cirugía de urgencia)</span>
+          </div>
+          <div class="flex items-start gap-2 text-xs text-gray-700">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#D97706" stroke-width="2" class="shrink-0 mt-0.5"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            <span>Diagnóstico grave que <strong>requiere procesamiento emocional</strong></span>
+          </div>
+          <div class="flex items-start gap-2 text-xs text-gray-700">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#D97706" stroke-width="2" class="shrink-0 mt-0.5"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            <span>Paciente llegó y salió <strong>muy angustiado</strong> (registro del agente 3)</span>
+          </div>
+          <div class="flex items-start gap-2 text-xs text-gray-700">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#D97706" stroke-width="2" class="shrink-0 mt-0.5"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            <span>Convenio empresa <strong>cubre parcial</strong> (evaluar elegibilidad)</span>
+          </div>
+          <div class="mt-3 pt-3 border-t border-amber-100">
+            <p class="text-xs text-amber-700 font-semibold">Acción en delay:</p>
+            <p class="text-xs text-amber-700 mt-1">Esperar 7 días → enviar mensaje de seguimiento suave sin oferta directa → si responde positivo → activar script de oferta.</p>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Script para el caso de rechazo previo -->
+    <div class="bg-white rounded-xl border border-gray-200 shadow-sm p-5">
+      <h3 class="text-sm font-bold text-gray-800 mb-4">Scripts para situaciones especiales</h3>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+
+        <div>
+          <p class="text-xs text-gray-500 font-semibold uppercase tracking-wide mb-2">Paciente que declinó hace más de 90 días — retomar</p>
+          <div class="chat-wrap">
+            <div class="bubble-out">
+              Hola <strong>[Nombre]</strong>, gracias por tu visita de hoy en Cruz Nacional 💙<br><br>
+              Hace un tiempo te comentamos sobre Unión Salud. Hoy tu atención costó <strong>$[monto]</strong> — con la membresía habrías pagado <strong>$[con descuento]</strong>.<br><br>
+              ¿Quieres que un ejecutivo te cuente las novedades? Respondemos en menos de 2 horas.
+            </div>
+            <div class="bubble-sys">⚙️ Activar solo si han pasado ≥ 90 días desde la última declinación. No enviar si declinó menos de 90 días atrás.</div>
+          </div>
+        </div>
+
+        <div>
+          <p class="text-xs text-gray-500 font-semibold uppercase tracking-wide mb-2">Delay 7 días — mensaje de seguimiento suave</p>
+          <div class="chat-wrap">
+            <div class="bubble-out">
+              Hola <strong>[Nombre]</strong>, esperamos que te hayas recuperado bien después de tu visita del <strong>[fecha]</strong> 💙<br><br>
+              Si necesitas algo o tienes alguna duda sobre tu atención, estamos aquí.<br><br>
+              Cuando quieras, también podemos contarte cómo Unión Salud puede ayudarte en tus próximas atenciones. Sin apuro.
+            </div>
+            <div class="bubble-sys">⚙️ Enviar al día 7 post-visita. Si responde positivamente → activar script de oferta estándar. Si no responde → registrar y no recontactar por 30 días.</div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- Regla anti-spam -->
+    <div class="mt-4 bg-gray-800 text-white rounded-xl px-5 py-4 flex items-start gap-3">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FCD34D" stroke-width="2" class="shrink-0 mt-0.5"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+      <div>
+        <p class="text-sm font-bold text-yellow-300 mb-1">Regla anti-presión — obligatoria</p>
+        <p class="text-sm text-gray-300">Si el paciente responde <strong>"No"</strong>, <strong>"No gracias"</strong>, o <strong>"No me interesa"</strong> → registrar declinación con fecha, cesar contacto comercial por <strong>90 días mínimo</strong>, y no insistir en esa interacción. El agente no contraargumenta ni hace una segunda oferta en la misma sesión.</p>
+      </div>
+    </div>
+
+  </div>
+
+</div>
+</div><!-- /pane-reglas -->
+
+<!-- Footer -->
+<div class="mt-8 flex flex-wrap items-center justify-between gap-3 text-xs text-gray-400 border-t border-gray-200 pt-4">
+  <span>Cruz Nacional · Agente Virtual — Equipo Comercial · v3.0</span>
+  <span>Documento de trabajo interno · Confidencial</span>
+</div>
+
+</div><!-- /container -->
+
+<script>
+function showTab(name) {
+  document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('pane-' + name).classList.add('active');
+  document.getElementById('btn-' + name).classList.add('active');
+}
+</script>
+</body>
+</html>
